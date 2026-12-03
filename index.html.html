@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Ludo with JN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Baloo+Da+2:wght@600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#e9f0eb; --bg2:#dfe9e1; --surface:#ffffff; --surface2:#f4f7f4;
+    --ink:#17251e; --ink-soft:#4c5d53; --line:#d3ded4;
+    --accent:#c62828; --accent-ink:#ffffff;
+    --gold:#b8860b; --shadow:0 10px 30px rgba(20,40,28,.16);
+    --red:#e23b3b; --green:#2e9e44; --yellow:#f2b705; --blue:#2470e0;
+    --board-line:#9db3a4;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1a15; --bg2:#0b130f; --surface:#1a2921; --surface2:#22352a;
+      --ink:#eef5ef; --ink-soft:#a9bcb0; --line:#33473a;
+      --accent:#ef5350; --shadow:0 10px 30px rgba(0,0,0,.45);
+      --board-line:#5a7263;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:"Hind Siliguri",system-ui,sans-serif;
+    background:linear-gradient(180deg,var(--bg),var(--bg2));
+    color:var(--ink); min-height:100vh;
+  }
+  button,select,input{font-family:inherit;min-height:44px}
+  button{cursor:pointer}
+  .wrap{max-width:1180px;margin:0 auto;padding:14px 14px 40px}
+
+  /* ---------- top bar ---------- */
+  .topbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand .dice-ico{width:46px;height:46px;border-radius:12px;background:var(--surface);box-shadow:var(--shadow);display:grid;place-items:center;font-size:26px}
+  .brand h1{font-family:"Baloo Da 2","Hind Siliguri",sans-serif;font-size:clamp(24px,4.5vw,34px);margin:0;line-height:1.05}
+  .brand p{margin:2px 0 0;color:var(--ink-soft);font-size:14px}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+  .seg button{border:0;background:transparent;border-radius:999px;padding:6px 16px;font-weight:700;font-size:15px;color:var(--ink-soft);min-height:38px}
+  .seg button.on{background:var(--accent);color:var(--accent-ink)}
+  .iconbtn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surface);font-size:19px;box-shadow:var(--shadow)}
+  .netpill{display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow)}
+  .netdot{width:9px;height:9px;border-radius:50%;background:#2e9e44}
+  .netpill.off .netdot{background:#e07b24}
+
+  /* ---------- layout ---------- */
+  .layout{display:grid;grid-template-columns:minmax(0,600px) minmax(300px,1fr);gap:18px;align-items:start}
+  @media (max-width:920px){.layout{grid-template-columns:1fr}}
+
+  /* ---------- board ---------- */
+  .board-card{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:var(--shadow)}
+  .board-wrap{position:relative;width:100%;aspect-ratio:1/1;background:#fdfdf8;border-radius:12px;overflow:hidden;border:2px solid var(--board-line)}
+  @media (prefers-color-scheme: dark){.board-wrap{background:#e8e8da}}
+  .board-grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(15,1fr);grid-template-rows:repeat(15,1fr)}
+  .cell{border:.5px solid rgba(60,80,65,.28);display:grid;place-items:center;font-size:clamp(8px,1.6vw,13px);color:#7a4d00;background:#fff}
+  .cell.c-red{background:var(--red)} .cell.c-green{background:var(--green)}
+  .cell.c-yellow{background:var(--yellow)} .cell.c-blue{background:var(--blue)}
+  .cell.h-red{background:#f6a3a3}.cell.h-green{background:#9ed3a8}.cell.h-yellow{background:#fad964}.cell.h-blue{background:#9dbcf2}
+  .homebox{position:absolute;background:#fff;border:2px solid rgba(60,80,65,.35);border-radius:14%;z-index:2}
+  .centerbox{position:absolute;z-index:2;border:1.5px solid rgba(60,80,65,.4)}
+  .arrowmark{font-weight:800}
+  #tokens{position:absolute;inset:0;z-index:5}
+  .token{position:absolute;width:6.1%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;
+    border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.4), inset 0 -3px 6px rgba(0,0,0,.25), inset 0 3px 5px rgba(255,255,255,.45);
+    display:grid;place-items:center;transition:left .28s ease,top .28s ease;z-index:6}
+  .token::after{content:"";width:38%;height:38%;border-radius:50%;background:rgba(255,255,255,.9);box-shadow:inset 0 1px 3px rgba(0,0,0,.3)}
+  .token.t-red{background:radial-gradient(circle at 35% 30%,#ff8a80,var(--red) 65%)}
+  .token.t-green{background:radial-gradient(circle at 35% 30%,#9be29e,var(--green) 65%)}
+  .token.t-yellow{background:radial-gradient(circle at 35% 30%,#ffe082,var(--yellow) 65%)}
+  .token.t-blue{background:radial-gradient(circle at 35% 30%,#90c2ff,var(--blue) 65%)}
+  .token.small{width:4.4%}
+  .token.movable{cursor:pointer;animation:pulse 0.9s infinite;z-index:9}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,215,0,.85),0 2px 6px rgba(0,0,0,.4)}50%{box-shadow:0 0 0 7px rgba(255,215,0,0),0 2px 6px rgba(0,0,0,.4)}}
+  @media (prefers-reduced-motion: reduce){.token.movable{animation:none;outline:3px solid gold}.token{transition:none}}
+
+  /* ---------- side panel ---------- */
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:var(--shadow);margin-bottom:16px}
+  .panel h2{font-family:"Baloo Da 2","Hind Siliguri",sans-serif;margin:0 0 10px;font-size:20px}
+  .panel h3{margin:14px 0 6px;font-size:16px}
+  .modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(102px,1fr));gap:8px}
+  @media (max-width:460px){.modes{grid-template-columns:1fr}}
+  .mode-btn{border:2px solid var(--line);background:var(--surface2);border-radius:14px;padding:10px 8px;text-align:center;font-weight:700;font-size:15px;color:var(--ink);line-height:1.25}
+  .mode-btn small{display:block;font-weight:500;color:var(--ink-soft);font-size:12.5px;margin-top:3px}
+  .mode-btn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+  .prow{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line)}
+  .prow:last-of-type{border-bottom:0}
+  .dot{width:18px;height:18px;border-radius:50%;flex:none;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+  .prow .pname{font-weight:700;flex:1}
+  .prow select{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:6px 8px;font-size:15px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:12px 20px;font-weight:700;font-size:16.5px;background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow);width:100%}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn.ghost{background:var(--surface2);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+  .btn.gold{background:#e8a100;color:#231a00}
+  .btnrow{display:flex;gap:8px}.btnrow .btn{flex:1}
+  .hint{color:var(--ink-soft);font-size:13.5px;line-height:1.5;margin:8px 0 0}
+  .codebox{display:flex;gap:8px;margin-top:8px}
+  .codebox input{flex:1;border:1px solid var(--line);border-radius:12px;background:var(--surface2);color:var(--ink);padding:10px 12px;font-size:17px;font-weight:700;letter-spacing:2px;text-transform:uppercase;min-width:0}
+  .roomcode{font-family:"Baloo Da 2",sans-serif;font-size:30px;letter-spacing:5px;text-align:center;background:var(--surface2);border:2px dashed var(--gold);border-radius:14px;padding:10px;margin-top:10px}
+  .statusline{font-size:14px;font-weight:600;margin-top:8px;min-height:20px}
+
+  /* players status */
+  .pstat{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:14px;border:2px solid transparent;margin-bottom:8px;background:var(--surface2)}
+  .pstat.turn{border-color:var(--gold);background:color-mix(in srgb,#e8a100 12%,var(--surface))}
+  .pstat.out{opacity:.45}
+  .pstat .nm{font-weight:700;font-size:15.5px}
+  .pstat .tag{font-size:12px;color:var(--ink-soft);font-weight:600}
+  .pstat .prog{margin-left:auto;text-align:right;font-size:12.5px;color:var(--ink-soft);min-width:86px}
+  .pbar{height:7px;border-radius:99px;background:var(--line);overflow:hidden;margin-top:4px;width:86px}
+  .pbar i{display:block;height:100%;border-radius:99px}
+
+  /* dice area */
+  .dice-zone{display:flex;align-items:center;gap:16px}
+  .dice{width:86px;height:86px;flex:none;background:#fff;border-radius:18px;box-shadow:0 6px 16px rgba(0,0,0,.28), inset 0 0 0 2px #d8d8d8;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:13px;cursor:pointer}
+  .dice .pip{width:82%;height:82%;place-self:center;border-radius:50%;background:transparent}
+  .dice .pip.on{background:radial-gradient(circle at 35% 30%,#5a5a5a,#141414 70%)}
+  .dice.rolling{animation:shake .55s ease}
+  @keyframes shake{0%,100%{transform:rotate(0)}20%{transform:rotate(-13deg) translateY(-5px)}45%{transform:rotate(11deg)}70%{transform:rotate(-7deg) translateY(3px)}}
+  @media (prefers-reduced-motion: reduce){.dice.rolling{animation:none}}
+  .turnmsg{font-size:16.5px;font-weight:700;line-height:1.35}
+  .turnsub{color:var(--ink-soft);font-size:13.5px;margin-top:2px}
+  .log{list-style:none;margin:0;padding:0;font-size:14px;line-height:1.45}
+  .log li{padding:6px 0;border-bottom:1px dashed var(--line);display:flex;gap:8px}
+  .log li:last-child{border-bottom:0}
+  .log .ld{width:11px;height:11px;border-radius:50%;flex:none;margin-top:5px}
+  details.rules summary{font-weight:700;font-size:16.5px;cursor:pointer;padding:6px 0;min-height:36px}
+  details.rules li{margin:5px 0;line-height:1.55;font-size:14.5px}
+  details.rules ul{margin:6px 0;padding-left:20px}
+
+  /* winner modal */
+  .overlay{position:fixed;inset:0;background:rgba(8,18,12,.62);display:none;place-items:center;z-index:50;padding:16px}
+  .overlay.show{display:grid}
+  .modal{background:var(--surface);border-radius:22px;padding:28px 24px;max-width:420px;width:100%;text-align:center;box-shadow:var(--shadow)}
+  .modal .trophy{font-size:58px}
+  .modal h2{font-family:"Baloo Da 2",sans-serif;font-size:28px;margin:6px 0}
+  .modal p{color:var(--ink-soft);margin:0 0 16px}
+  #confetti{position:fixed;inset:0;pointer-events:none;z-index:60}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="topbar">
+    <div class="brand">
+      <div class="dice-ico">🎲</div>
+      <div>
+        <h1 data-i="title">Ludo with JN</h1>
+        <p data-i="subtitle">Professional Ludo board game for everyone</p>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="netpill" id="netPill"><span class="netdot"></span><span id="netText">Online</span></span>
+      <div class="seg" role="group" aria-label="Language">
+        <button id="langEn" class="on">English</button>
+        <button id="langBn">বাংলা</button>
+      </div>
+      <button class="iconbtn" id="soundBtn" aria-label="Sound">🔊</button>
+    </div>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="board-card">
+        <div class="board-wrap" id="boardWrap">
+          <div class="board-grid" id="boardGrid"></div>
+          <div id="homeBoxes"></div>
+          <div class="centerbox" id="centerBox"></div>
+          <div id="tokens"></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-top:16px">
+        <div class="dice-zone">
+          <div class="dice" id="dice" role="button" aria-label="Dice" tabindex="0"></div>
+          <div style="flex:1;min-width:150px">
+            <div class="turnmsg" id="turnMsg">Welcome!</div>
+            <div class="turnsub" id="turnSub"></div>
+          </div>
+        </div>
+        <div style="height:12px"></div>
+        <button class="btn gold" id="rollBtn">🎲 <span data-i="roll">Roll Dice</span></button>
+      </div>
+    </div>
+
+    <div>
+      <!-- SETUP -->
+      <div class="panel" id="setupPanel">
+        <h2 data-i="setupTitle">Game Setup</h2>
+        <div class="modes">
+          <button class="mode-btn" data-mode="single">🎯 <span data-i="mSingle">Single</span><small data-i="mSingleSub">Solo — you vs computer</small></button>
+          <button class="mode-btn on" data-mode="cpu">🤖 <span data-i="mCpu">Vs Computer</span><small data-i="mCpuSub">Play against smart AI</small></button>
+          <button class="mode-btn" data-mode="local">👥 <span data-i="mLocal">Local Friends</span><small data-i="mLocalSub">2–4 players, same device</small></button>
+          <button class="mode-btn" data-mode="team">🏆 <span data-i="mTeam">Team 2v2</span><small data-i="mTeamSub">Red+Yellow vs Green+Blue</small></button>
+          <button class="mode-btn" data-mode="online">🌐 <span data-i="mOnline">Online</span><small data-i="mOnlineSub">Play with a friend anywhere</small></button>
+        </div>
+
+        <div id="offlineCfg">
+          <h3 data-i="countTitle">Number of Players (Users)</h3>
+          <div class="seg" id="countSeg" role="group" aria-label="Player count">
+            <button data-count="1">1</button><button data-count="2" class="on">2</button><button data-count="3">3</button><button data-count="4">4</button>
+          </div>
+          <div class="prow"><span class="pname" data-i="fillTitle">Empty colours</span>
+            <select id="fillSel"><option value="ai" data-i="fillComp">Fill with Computer</option><option value="off" data-i="fillOut">Leave out</option></select>
+          </div>
+          <h3 data-i="playersTitle">Players</h3>
+          <div id="playerRows"></div>
+          <p class="hint" data-i="playersHint">Pick who plays each colour. At least 2 players are needed.</p>
+          <div style="height:10px"></div>
+          <button class="btn" id="startBtn">▶ <span data-i="start">Start Game</span></button>
+        </div>
+
+        <div id="onlineCfg" class="hidden">
+          <h3 data-i="onlineTitle">Online Room</h3>
+          <button class="btn" id="createBtn">➕ <span data-i="createRoom">Create Room</span></button>
+          <div id="roomInfo" class="hidden">
+            <div class="roomcode" id="roomCodeText">-----</div>
+            <p class="hint" data-i="shareHint">Share this code with your friend. The game starts when they join.</p>
+          </div>
+          <div style="height:12px"></div>
+          <div class="codebox">
+            <input id="joinInput" maxlength="5" data-i-ph="joinPh" placeholder="Enter code" />
+            <button class="btn" style="width:auto" id="joinBtn"><span data-i="joinRoom">Join</span></button>
+          </div>
+          <div class="statusline" id="onlineStatus"></div>
+          <p class="hint" data-i="onlineHint">Online play needs internet. Offline modes work without internet, anytime.</p>
+        </div>
+      </div>
+
+      <!-- STATUS -->
+      <div class="panel">
+        <h2 data-i="scoreTitle">Players</h2>
+        <div id="playerStats"></div>
+        <div class="btnrow">
+          <button class="btn ghost" id="restartBtn">↻ <span data-i="restart">Restart</span></button>
+          <button class="btn ghost" id="newBtn">⚙ <span data-i="newGame">New Setup</span></button>
+        </div>
+      </div>
+
+      <!-- LOG -->
+      <div class="panel">
+        <h2 data-i="logTitle">Game Log</h2>
+        <ul class="log" id="logList"></ul>
+      </div>
+
+      <!-- RULES -->
+      <div class="panel">
+        <details class="rules">
+          <summary data-i="rulesTitle">📖 How to Play</summary>
+          <ul id="rulesList"></ul>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="winOverlay">
+  <div class="modal">
+    <div class="trophy">🏆</div>
+    <h2 id="winTitle">Winner!</h2>
+    <p id="winSub"></p>
+    <div class="btnrow">
+      <button class="btn" id="againBtn"><span data-i="again">Play Again</span></button>
+      <button class="btn ghost" id="setupBtn2"><span data-i="newGame">New Setup</span></button>
+    </div>
+  </div>
+</div>
+<canvas id="confetti"></canvas>
+<script>
+"use strict";
+/* ================= i18n ================= */
+var I = {
+en:{title:"Ludo with JN",subtitle:"Professional Ludo board game for everyone",roll:"Roll Dice",
+setupTitle:"Game Setup",mSingle:"Single",mSingleSub:"Solo — you vs 3 computer players",mTeam:"Team 2v2",mTeamSub:"Red+Yellow vs Green+Blue",teamA:"Team A",teamB:"Team B",teamNeed:"Team mode needs all 4 colours in play.",countTitle:"Number of Players (Users)",fillTitle:"Empty colours",fillComp:"Fill with Computer",fillOut:"Leave out",
+mCpu:"Vs Computer",mCpuSub:"Play against smart AI",mLocal:"Local Friends",mLocalSub:"2, 3 or 4 players, same device",mOnline:"Online",mOnlineSub:"Play with a friend anywhere",
+playersTitle:"Players",playersHint:"Pick who plays each colour: You, a Friend (same device), Computer, or Off. At least 2 players are needed.",start:"Start Game",
+onlineTitle:"Online Room",createRoom:"Create Room",shareHint:"Share this code with your friend. The game starts automatically when they join.",joinPh:"Enter code",joinRoom:"Join",
+onlineHint:"Online play needs internet. Offline modes (vs Computer, 2, 3 or 4 players on this device) work without internet, anytime.",
+scoreTitle:"Players",restart:"Restart",newGame:"New Setup",logTitle:"Game Log",rulesTitle:"📖 How to Play",again:"Play Again",
+red:"Red",green:"Green",yellow:"Yellow",blue:"Blue",you:"You",friend:"Friend",computer:"Computer",off:"Off",human:"Human",
+turnOf:"'s turn",tapRoll:"Tap Roll Dice or the dice",tapToken:"Choose a glowing token to move",noMove:"No possible move — turn passes",
+rolled:"rolled",movedOut:"brought a token out",captured:"captured",reachedHome:"reached home!",extraTurn:"Extra turn!",threeSix:"Three 6s in a row — turn skipped",
+winner:"wins the game!",welcome:"Welcome to Ludo!",welcomeSub:"Set up players and press Start Game",gameStarted:"Game started! Good luck 🍀",
+finished:"finished",home:"home",waiting:"Waiting…",connecting:"Connecting…",connected:"Connected! Starting game…",
+roomError:"Could not connect. Check internet and try again.",needCode:"Enter the 5-letter room code first.",youAreRed:"You are Red (host). Waiting for a friend to join…",
+youAreGreen:"You joined as Green. Game starting…",opponentLeft:"Your friend disconnected.",needTwo:"Please enable at least 2 players.",
+onlineTurnWait:"Waiting for your friend's move…",yourTurnOnline:"Your turn! Roll the dice.",
+rules:["Roll a 6 to bring a token out of the base.","Tap Roll Dice, then tap a glowing token to move it.","Land on an opponent's token to capture it — it goes back to base. Star cells (★) are safe.","Rolling a 6, capturing, or reaching home gives an extra turn. Three 6s in a row skip your turn.","Move all 4 tokens around the board and up your home column to win."]},
+bn:{title:"লুডু উইথ JN",subtitle:"সবার জন্য প্রফেশনাল লুডু বোর্ড গেম",roll:"ছক্কা চালুন",
+setupTitle:"গেম সেটআপ",mSingle:"সিঙ্গেল",mSingleSub:"একা — ৩ কম্পিউটারের বিরুদ্ধে",mTeam:"টিম ২v২",mTeamSub:"লাল+হলুদ বনাম সবুজ+নীল",teamA:"টিম A",teamB:"টিম B",teamNeed:"টিম মোডে ৪টি রঙই খেলায় থাকতে হবে।",countTitle:"খেলোয়াড়ের সংখ্যা (ইউজার)",fillTitle:"খালি রঙগুলো",fillComp:"কম্পিউটার দিয়ে পূরণ",fillOut:"খালি রাখুন",
+mCpu:"কম্পিউটারের সাথে",mCpuSub:"স্মার্ট AI-এর বিরুদ্ধে খেলুন",mLocal:"বন্ধুদের সাথে",mLocalSub:"একই ডিভাইসে ২, ৩ বা ৪ জন",mOnline:"অনলাইন",mOnlineSub:"যেকোনো জায়গা থেকে বন্ধুর সাথে",
+playersTitle:"খেলোয়াড়",playersHint:"প্রতিটি রঙ কে খেলবে বেছে নিন: তুমি, বন্ধু (একই ডিভাইস), কম্পিউটার, বা বন্ধ। অন্তত ২ জন খেলোয়াড় লাগবে।",start:"খেলা শুরু করুন",
+onlineTitle:"অনলাইন রুম",createRoom:"রুম তৈরি করুন",shareHint:"এই কোডটি বন্ধুকে দিন। বন্ধু যোগ দিলেই খেলা স্বয়ংক্রিয়ভাবে শুরু হবে।",joinPh:"কোড লিখুন",joinRoom:"যোগ দিন",
+onlineHint:"অনলাইন খেলতে ইন্টারনেট লাগবে। অফলাইন মোড (কম্পিউটার, একই ডিভাইসে ২, ৩ বা ৪ জন) ইন্টারনেট ছাড়াই চলবে।",
+scoreTitle:"খেলোয়াড়গণ",restart:"আবার শুরু",newGame:"নতুন সেটআপ",logTitle:"খেলার বিবরণ",rulesTitle:"📖 কীভাবে খেলবেন",again:"আবার খেলুন",
+red:"লাল",green:"সবুজ",yellow:"হলুদ",blue:"নীল",you:"তুমি",friend:"বন্ধু",computer:"কম্পিউটার",off:"বন্ধ",human:"মানুষ",
+turnOf:"-এর পালা",tapRoll:"ছক্কা চালুন বোতাম বা ছক্কায় চাপ দিন",tapToken:"জ্বলজ্বলে একটি গুটি বেছে নিন",noMove:"কোনো চাল সম্ভব নয় — পালা শেষ",
+rolled:"চাললো",movedOut:"একটি গুটি বের করলো",captured:"গুটি কাটলো",reachedHome:"ঘরে পৌঁছালো!",extraTurn:"আবার চাল!",threeSix:"পরপর তিনটি ছয় — পালা বাতিল",
+winner:"খেলায় জিতেছে!",welcome:"লুডুতে স্বাগতম!",welcomeSub:"খেলোয়াড় সাজিয়ে খেলা শুরু করুন",gameStarted:"খেলা শুরু! শুভকামনা 🍀",
+finished:"শেষ",home:"ঘরে",waiting:"অপেক্ষা…",connecting:"সংযোগ হচ্ছে…",connected:"সংযুক্ত! খেলা শুরু হচ্ছে…",
+roomError:"সংযোগ হয়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।",needCode:"আগে ৫ অক্ষরের রুম কোড লিখুন।",youAreRed:"তুমি লাল (হোস্ট)। বন্ধুর যোগ দেওয়ার অপেক্ষা…",
+youAreGreen:"তুমি সবুজ হয়ে যোগ দিয়েছো। খেলা শুরু হচ্ছে…",opponentLeft:"বন্ধুর সংযোগ ছিন্ন হয়েছে।",needTwo:"অন্তত ২ জন খেলোয়াড় চালু করুন।",
+onlineTurnWait:"বন্ধুর চালের অপেক্ষা…",yourTurnOnline:"তোমার পালা! ছক্কা চালো।",
+rules:["ছয় (৬) পেলে বেস থেকে গুটি বের করা যায়।","ছক্কা চালুন বোতাম চাপুন, তারপর জ্বলজ্বলে গুটিতে চাপ দিয়ে চাল দিন।","প্রতিপক্ষের গুটিতে উঠলে সেটি কেটে বেসে ফেরত যাবে। তারা (★) ঘরগুলো নিরাপদ।","ছয় পেলে, গুটি কাটলে বা ঘরে পৌঁছালে আবার চাল পাবেন। পরপর তিনটি ছয় হলে পালা বাতিল।","৪টি গুটি বোর্ড ঘুরে নিজের ঘরের কলাম দিয়ে ঘরে তুললেই জয়।"]}
+};
+var lang = "en";
+function t(k){ return (I[lang] && I[lang][k]) || I.en[k] || k; }
+var BN_DIG = ["০","১","২","৩","৪","৫","৬","৭","৮","৯"];
+function fmt(n){ var s = String(n); if(lang==="bn"){ s = s.replace(/[0-9]/g, function(d){ return BN_DIG[+d]; }); } return s; }
+
+/* ================= Board data ================= */
+var PATH = [[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];
+var SAFE = [0,8,13,21,26,34,39,47];
+var COLORS = ["red","green","yellow","blue"];
+var START = [0,13,26,39];
+var HOME_PATH = [
+  [[7,1],[7,2],[7,3],[7,4],[7,5]],
+  [[1,7],[2,7],[3,7],[4,7],[5,7]],
+  [[7,13],[7,12],[7,11],[7,10],[7,9]],
+  [[13,7],[12,7],[11,7],[10,7],[9,7]]
+];
+var FINISH_POS = [[7,6.35],[6.35,7],[7,7.65],[7.65,7]];
+var BASE_POS = [
+  [[1.8,1.8],[1.8,3.7],[3.7,1.8],[3.7,3.7]],
+  [[1.8,10.3],[1.8,12.2],[3.7,10.3],[3.7,12.2]],
+  [[10.3,10.3],[10.3,12.2],[12.2,10.3],[12.2,12.2]],
+  [[10.3,1.8],[10.3,3.7],[12.2,1.8],[12.2,3.7]]
+];
+function coordFor(p, tokenIdx, prog){
+  if(prog === -1) return BASE_POS[p][tokenIdx];
+  if(prog <= 50){ var c = PATH[(START[p]+prog)%52]; return [c[0],c[1]]; }
+  if(prog <= 55){ var h = HOME_PATH[p][prog-51]; return [h[0],h[1]]; }
+  return FINISH_POS[p];
+}
+
+/* ================= State ================= */
+var players = []; // {type:'human'|'ai'|'remote'|'off', tokens:[-1..], name}
+var current = 0, diceVal = 0, phase = "idle"; // idle|awaitRoll|awaitMove|over
+var sixCount = 0, started = false, winnerIdx = -1;
+var logEntries = []; // {p, key, extra}
+var soundOn = true;
+var mode = "cpu";
+var online = { active:false, isHost:false, peer:null, conn:null, myIdx:0 };
+
+function defaultPlayers(){
+  return COLORS.map(function(c,i){ return { color:c, type:"off", tokens:[-1,-1,-1,-1] }; });
+}
+players = defaultPlayers();
+
+/* ================= Sound (WebAudio) ================= */
+var AC = null;
+function beep(f, d, type, vol, when){
+  if(!soundOn) return;
+  try{
+    if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+    if(AC.state === "suspended") AC.resume();
+    var o = AC.createOscillator(), g = AC.createGain(), t0 = AC.currentTime + (when||0);
+    o.type = type||"sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(vol||0.12, t0); g.gain.exponentialRampToValueAtTime(0.001, t0+d);
+    o.connect(g); g.connect(AC.destination); o.start(t0); o.stop(t0+d);
+  }catch(e){}
+}
+var sfx = {
+  roll:function(){ beep(300,.07,"square",.06); beep(420,.07,"square",.06,.07); beep(260,.09,"square",.06,.14); },
+  move:function(){ beep(520,.09,"sine",.12); },
+  out:function(){ beep(440,.1,"sine",.12); beep(660,.14,"sine",.12,.09); },
+  capture:function(){ beep(700,.1,"sawtooth",.1); beep(340,.18,"sawtooth",.1,.09); },
+  six:function(){ beep(660,.09,"sine",.12); beep(880,.14,"sine",.12,.08); },
+  home:function(){ beep(523,.1,"sine",.12); beep(659,.1,"sine",.12,.09); beep(784,.16,"sine",.12,.18); },
+  win:function(){ [523,659,784,1046,784,1046].forEach(function(f,i){ beep(f,.18,"triangle",.14,i*.13); }); },
+  turn:function(){ beep(480,.06,"sine",.07); }
+};
+
+/* ================= Board build ================= */
+function cellClass(r,c){
+  // home quadrants
+  if(r<6&&c<6) return "c-red"; if(r<6&&c>8) return "c-green";
+  if(r>8&&c>8) return "c-yellow"; if(r>8&&c<6) return "c-blue";
+  // home columns
+  if(r===7&&c>=1&&c<=5) return "h-red"; if(c===7&&r>=1&&r<=5) return "h-green";
+  if(r===7&&c>=9&&c<=13) return "h-yellow"; if(c===7&&r>=9&&r<=13) return "h-blue";
+  // starts
+  if(r===6&&c===1) return "c-red"; if(r===1&&c===8) return "c-green";
+  if(r===8&&c===13) return "c-yellow"; if(r===13&&c===6) return "c-blue";
+  // home entry arrows cells tint
+  if(r===7&&c===0) return "h-red"; if(r===0&&c===7) return "h-green";
+  if(r===7&&c===14) return "h-yellow"; if(r===14&&c===7) return "h-blue";
+  return "";
+}
+function buildBoard(){
+  var g = document.getElementById("boardGrid"), html = "";
+  var safeSet = {}; SAFE.forEach(function(i){ safeSet[PATH[i][0]+","+PATH[i][1]] = 1; });
+  for(var r=0;r<15;r++) for(var c=0;c<15;c++){
+    if(r>=6&&r<=8&&c>=6&&c<=8){ html += '<div class="cell" style="background:transparent;border:0"></div>'; continue; }
+    var mark = "";
+    if(safeSet[r+","+c] && !(r<6&&c<6) && !(r<6&&c>8) && !(r>8&&c>8) && !(r>8&&c<6)) mark = "★";
+    if(r===7&&c===0) mark="▶"; if(r===0&&c===7) mark="▼"; if(r===7&&c===14) mark="◀"; if(r===14&&c===7) mark="▲";
+    html += '<div class="cell '+cellClass(r,c)+'">'+mark+'</div>';
+  }
+  g.innerHTML = html;
+  var hb = document.getElementById("homeBoxes"), boxes = "";
+  var pos = [[1,1],[1,10],[10,10],[10,1]];
+  pos.forEach(function(p){
+    boxes += '<div class="homebox" style="top:'+(p[0]/15*100)+'%;left:'+(p[1]/15*100)+'%;width:'+(3.9/15*100)+'%;height:'+(3.9/15*100)+'%"></div>';
+  });
+  hb.innerHTML = boxes;
+  var cb = document.getElementById("centerBox");
+  cb.style.top = (6/15*100)+"%"; cb.style.left = (6/15*100)+"%";
+  cb.style.width = (3/15*100)+"%"; cb.style.height = (3/15*100)+"%";
+  cb.style.background = "conic-gradient(from 45deg, #2e9e44 0deg 90deg, #f2b705 90deg 180deg, #2470e0 180deg 270deg, #e23b3b 270deg 360deg)";
+}
+
+/* ================= Dice ================= */
+var PIPS = {1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function drawDice(v){
+  var d = document.getElementById("dice"), html = "";
+  for(var i=0;i<9;i++) html += '<div class="pip'+(PIPS[v] && PIPS[v].indexOf(i)>=0 ? " on":"")+'"></div>';
+  d.innerHTML = html;
+}
+
+/* ================= Rendering ================= */
+function activeIdxs(){ var a=[]; players.forEach(function(p,i){ if(p.type!=="off") a.push(i); }); return a; }
+function playerLabel(i){
+  var p = players[i], cn = t(COLORS[i]);
+  if(online.active) return cn + (i===online.myIdx ? " ("+t("you")+")" : "");
+  if(p.type==="ai") return cn + " · " + t("computer");
+  return cn;
+}
+function renderTokens(movable){
+  var wrap = document.getElementById("tokens"), html = "";
+  var counts = {};
+  var items = [];
+  players.forEach(function(p,pi){
+    if(p.type==="off") return;
+    p.tokens.forEach(function(prog,ti){
+      var co = coordFor(pi,ti,prog), key = co[0]+","+co[1];
+      counts[key] = (counts[key]||0)+1; items.push({pi:pi,ti:ti,prog:prog,co:co,key:key});
+    });
+  });
+  var seen = {};
+  items.forEach(function(it){
+    seen[it.key] = (seen[it.key]||0)+1;
+    var n = counts[it.key], idx = seen[it.key]-1;
+    var offR = 0, offC = 0;
+    if(n>1){ offR = (idx%2===0?-1.35:1.35); offC = (idx<2?-1.35:1.35); }
+    var top = (it.co[0]+0.5+offR*0.28)/15*100, left = (it.co[1]+0.5+offC*0.28)/15*100;
+    var isMov = movable && movable.indexOf(it.pi+":"+it.ti)>=0;
+    html += '<div class="token t-'+COLORS[it.pi]+(n>1?" small":"")+(isMov?" movable":"")+'" data-p="'+it.pi+'" data-t="'+it.ti+'" style="top:'+top+'%;left:'+left+'%"></div>';
+  });
+  wrap.innerHTML = html;
+  if(movable && movable.length){
+    wrap.querySelectorAll(".token.movable").forEach(function(el){
+      el.addEventListener("click", function(){ onTokenClick(+el.getAttribute("data-p"), +el.getAttribute("data-t")); });
+    });
+  }
+}
+function renderStats(){
+  var el = document.getElementById("playerStats"), html = "";
+  players.forEach(function(p,i){
+    if(p.type==="off"){ html += '<div class="pstat out"><span class="dot" style="background:var(--'+COLORS[i]+')"></span><span class="nm">'+t(COLORS[i])+'</span><span class="prog">'+t("off")+'</span></div>'; return; }
+    var fin = p.tokens.filter(function(x){ return x===56; }).length;
+    var progSum = p.tokens.reduce(function(s,x){ return s + (x===-1?0:x); },0);
+    var pct = Math.round(progSum/(56*4)*100);
+    html += '<div class="pstat'+(started && current===i && phase!=="over" ? " turn":"")+'"><span class="dot" style="background:var(--'+COLORS[i]+')"></span>'
+      + '<span><span class="nm">'+playerLabel(i)+'</span><br><span class="tag">🏠 '+fmt(fin)+' '+t("home")+' · ⭐ '+fmt(p.tokens.filter(function(x){return x>=0&&x<56;}).length)+'</span></span>'
+      + '<span class="prog">'+fmt(pct)+'%<span class="pbar"><i style="width:'+pct+'%;background:var(--'+COLORS[i]+')"></i></span></span></div>';
+  });
+  el.innerHTML = html;
+}
+function renderLog(){
+  var el = document.getElementById("logList");
+  if(!logEntries.length){ el.innerHTML = '<li><span class="ld" style="background:var(--gold)"></span><span>'+t("welcomeSub")+'</span></li>'; return; }
+  el.innerHTML = logEntries.slice(-7).reverse().map(function(e){
+    return '<li><span class="ld" style="background:var(--'+COLORS[e.p]+')"></span><span><b>'+playerLabel(e.p)+'</b> '+e.text+'</span></li>';
+  }).join("");
+}
+function addLog(p, text){ logEntries.push({p:p, text:text}); if(logEntries.length>40) logEntries.shift(); renderLog(); }
+function setTurnMsg(main, sub){
+  document.getElementById("turnMsg").textContent = main;
+  document.getElementById("turnSub").textContent = sub || "";
+}
+function updateRollBtn(){
+  var b = document.getElementById("rollBtn");
+  var myTurn = started && phase==="awaitRoll" && isLocalTurn();
+  b.disabled = !myTurn;
+}
+function isLocalTurn(){
+  if(!started) return false;
+  var p = players[current];
+  if(online.active) return current===online.myIdx;
+  return p.type==="human";
+}
+function refresh(movable){
+  renderTokens(movable||[]); renderStats(); updateRollBtn();
+  if(started && phase!=="over"){
+    if(online.active && current!==online.myIdx) setTurnMsg(playerLabel(current)+" "+t("turnOf"), t("onlineTurnWait"));
+    else if(phase==="awaitRoll") setTurnMsg(playerLabel(current)+" "+t("turnOf"), online.active ? t("yourTurnOnline") : t("tapRoll"));
+    else if(phase==="awaitMove") setTurnMsg(playerLabel(current)+" — "+fmt(diceVal), t("tapToken"));
+  }
+}
+</script>
+<script>
+"use strict";
+/* ================= Game logic ================= */
+var teamMode = false, winnerTeam = -1;
+function teammate(i){ return (i+2)%4; }
+function isTeammate(a,b){ return teamMode && teammate(a)===b; }
+function allHome(i){ return players[i].tokens.every(function(x){ return x===56; }); }
+
+function validMoves(pi){
+  var res = [], owners = [pi];
+  if(teamMode && allHome(pi)) owners = [teammate(pi)]; // finished player helps partner
+  owners.forEach(function(owner){
+    players[owner].tokens.forEach(function(pos,ti){
+      if(pos===-1){ if(diceVal===6) res.push({owner:owner,ti:ti}); }
+      else if(pos<56 && pos+diceVal<=56) res.push({owner:owner,ti:ti});
+    });
+  });
+  return res;
+}
+function moveKeys(moves){ return moves.map(function(m){ return m.owner+":"+m.ti; }); }
+function absPos(owner,pos){ return (START[owner]+pos)%52; }
+
+function doRoll(){
+  if(!started || phase!=="awaitRoll") return;
+  if(online.active){
+    if(current!==online.myIdx) return;
+    if(!online.isHost){ sendToHost({type:"roll"}); return; }
+  } else if(players[current].type!=="human") return;
+  performRoll();
+}
+function performRoll(){
+  if(!started || phase!=="awaitRoll") return;
+  phase = "rolling"; updateRollBtn(); sfx.roll();
+  var dEl = document.getElementById("dice");
+  dEl.classList.remove("rolling"); void dEl.offsetWidth; dEl.classList.add("rolling");
+  var n = 0;
+  var iv = setInterval(function(){ drawDice(1+Math.floor(Math.random()*6)); if(++n>7){ clearInterval(iv); finishRoll(); } }, 70);
+}
+function finishRoll(){
+  diceVal = 1+Math.floor(Math.random()*6);
+  drawDice(diceVal);
+  addLog(current, t("rolled")+" "+fmt(diceVal)+(diceVal===6?" 🎉":""));
+  if(diceVal===6){ sixCount++; sfx.six(); } else sixCount = 0;
+  if(sixCount>=3){
+    addLog(current, t("threeSix")); phase = "rolling"; broadcast();
+    setTimeout(endTurn, 900); refresh([]); return;
+  }
+  var moves = validMoves(current);
+  if(!moves.length){
+    addLog(current, t("noMove")); phase = "rolling"; broadcast();
+    setTimeout(endTurn, 850); refresh([]); return;
+  }
+  phase = "awaitMove"; refresh(moveKeys(moves)); broadcast();
+  if(players[current].type==="ai") setTimeout(function(){ aiMove(moves); }, 750);
+}
+function doMove(owner, ti){
+  var p = players[owner], pos = p.tokens[ti], extra = (diceVal===6), snd = "move";
+  if(pos===-1){
+    p.tokens[ti] = 0; snd = "out"; addLog(current, t("movedOut"));
+  } else {
+    var np = pos + diceVal; p.tokens[ti] = np;
+    if(np===56){ extra = true; snd = "home"; addLog(current, t("reachedHome")); }
+    else if(np<=50){
+      var abs = absPos(owner,np);
+      if(SAFE.indexOf(abs)<0){
+        players.forEach(function(op,oi){
+          if(oi===owner || op.type==="off" || isTeammate(owner,oi)) return;
+          op.tokens.forEach(function(opp,oti){
+            if(opp>=0 && opp<=50 && absPos(oi,opp)===abs){ op.tokens[oti] = -1; extra = true; snd = "capture"; addLog(current, t("captured")+" "+playerLabel(oi)); }
+          });
+        });
+      }
+    }
+  }
+  sfx[snd]();
+  // win check
+  if(teamMode){
+    var tm = owner%2; // teams: (0,2) and (1,3)
+    if(allHome(owner) && allHome(teammate(owner))){ winnerTeam = tm; return gameOver(owner); }
+  } else if(allHome(owner)){ return gameOver(owner); }
+  if(extra){ addLog(current, t("extraTurn")); phase = "awaitRoll"; refresh([]); broadcast(); maybeAuto(); }
+  else endTurn();
+}
+function endTurn(){
+  sixCount = 0;
+  var act = activeIdxs(), i = act.indexOf(current);
+  current = act[(i+1)%act.length];
+  phase = "awaitRoll"; sfx.turn(); refresh([]); broadcast(); maybeAuto();
+}
+function maybeAuto(){
+  if(started && phase==="awaitRoll" && players[current].type==="ai")
+    setTimeout(function(){ if(started && phase==="awaitRoll" && players[current].type==="ai") performRoll(); }, 850);
+}
+function onTokenClick(owner, ti){
+  if(!started || phase!=="awaitMove") return;
+  if(online.active){
+    if(current!==online.myIdx) return;
+    if(!online.isHost){ sendToHost({type:"move", owner:owner, ti:ti}); return; }
+    if(players[current].type!=="human") return;
+  } else if(players[current].type!=="human") return;
+  var ok = validMoves(current).some(function(m){ return m.owner===owner && m.ti===ti; });
+  if(ok) doMove(owner, ti);
+}
+/* ---- AI ---- */
+function tokenDanger(owner, pos){
+  if(pos<0 || pos>50) return false;
+  var abs = absPos(owner,pos);
+  if(SAFE.indexOf(abs)>=0) return false;
+  var danger = false;
+  players.forEach(function(op,oi){
+    if(oi===owner || op.type==="off" || isTeammate(owner,oi)) return;
+    op.tokens.forEach(function(opp){
+      if(opp>=0 && opp<=50){
+        var d = (abs - absPos(oi,opp) + 52)%52;
+        if(d>=1 && d<=6) danger = true;
+      }
+    });
+  });
+  return danger;
+}
+function aiMove(moves){
+  if(!started || phase!=="awaitMove") return;
+  var best = moves[0], bestScore = -1e9;
+  moves.forEach(function(m){
+    var owner = m.owner, pos = players[owner].tokens[m.ti], s = Math.random()*6;
+    if(pos===-1) s += 60;
+    else {
+      var np = pos + diceVal;
+      s += np*0.35;
+      if(np===56) s += 70;
+      else if(np<=50){
+        var abs = absPos(owner,np);
+        if(SAFE.indexOf(abs)>=0) s += 30;
+        players.forEach(function(op,oi){
+          if(oi===owner || op.type==="off" || isTeammate(owner,oi)) return;
+          op.tokens.forEach(function(opp){ if(opp>=0 && opp<=50 && absPos(oi,opp)===abs && SAFE.indexOf(abs)<0) s += 85; });
+        });
+        if(tokenDanger(owner,np)) s -= 22;
+      } else s += 12; // home column is safe
+      if(tokenDanger(owner,pos)) s += 26;
+    }
+    if(s>bestScore){ bestScore = s; best = m; }
+  });
+  doMove(best.owner, best.ti);
+}
+/* ---- Game over / confetti ---- */
+function gameOver(w){
+  phase = "over"; winnerIdx = w; refresh([]);
+  sfx.win();
+  var title, sub;
+  if(teamMode){
+    title = (winnerTeam===0 ? t("teamA") : t("teamB")) + " 🏆";
+    sub = playerLabel(winnerTeam===0?0:1) + " + " + playerLabel(winnerTeam===0?2:3) + " — " + t("winner");
+  } else {
+    title = playerLabel(w) + " 🏆";
+    sub = t("winner");
+  }
+  addLog(w, "🏆 "+sub);
+  document.getElementById("winTitle").textContent = title;
+  document.getElementById("winSub").textContent = sub;
+  document.getElementById("winOverlay").classList.add("show");
+  confetti();
+  broadcast();
+}
+function confetti(){
+  var cv = document.getElementById("confetti"), ctx = cv.getContext("2d");
+  cv.width = innerWidth; cv.height = innerHeight;
+  var cols = ["#e23b3b","#2e9e44","#f2b705","#2470e0"], ps = [];
+  for(var i=0;i<130;i++) ps.push({x:Math.random()*cv.width, y:-20-Math.random()*cv.height*0.5, w:6+Math.random()*6, h:8+Math.random()*8, vy:2+Math.random()*3.2, vx:-1+Math.random()*2, r:Math.random()*Math.PI, vr:-0.1+Math.random()*0.2, c:cols[i%4]});
+  var frames = 0;
+  (function anim(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    ps.forEach(function(p){ p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.r); ctx.fillStyle=p.c; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore(); });
+    if(++frames<240) requestAnimationFrame(anim); else ctx.clearRect(0,0,cv.width,cv.height);
+  })();
+}
+
+/* ================= Setup / start ================= */
+var userCount = 2;
+function buildPlayerRows(){
+  var el = document.getElementById("playerRows"), html = "";
+  COLORS.forEach(function(c,i){
+    html += '<div class="prow"><span class="dot" style="background:var(--'+c+')"></span><span class="pname">'+t(c)+'</span>'
+      + '<select id="sel'+i+'"><option value="human">'+t("human")+'</option><option value="ai">'+t("computer")+'</option><option value="off">'+t("off")+'</option></select></div>';
+  });
+  el.innerHTML = html;
+}
+function setSelects(vals){ vals.forEach(function(v,i){ var s = document.getElementById("sel"+i); if(s) s.value = v; }); }
+function applyCount(){
+  var fill = document.getElementById("fillSel").value;
+  var vals = COLORS.map(function(_,i){ return i<userCount ? "human" : fill; });
+  setSelects(vals);
+}
+function applyPreset(m){
+  if(m==="single"){ userCount = 1; syncCountSeg(); document.getElementById("fillSel").value = "ai"; applyCount(); }
+  else if(m==="cpu"){ userCount = 1; syncCountSeg(); document.getElementById("fillSel").value = "off"; setSelects(["human","ai","off","off"]); }
+  else if(m==="local"){ userCount = 2; syncCountSeg(); document.getElementById("fillSel").value = "off"; applyCount(); }
+  else if(m==="team"){ userCount = 4; syncCountSeg(); setSelects(["human","human","human","human"]); }
+}
+function syncCountSeg(){
+  document.querySelectorAll("#countSeg button").forEach(function(b){ b.classList.toggle("on", +b.getAttribute("data-count")===userCount); });
+}
+function readConfig(){
+  return COLORS.map(function(_,i){ var s = document.getElementById("sel"+i); return s ? s.value : "off"; });
+}
+function startGame(types, noScroll){
+  players = COLORS.map(function(c,i){ return { color:c, type:types[i], tokens:[-1,-1,-1,-1] }; });
+  teamMode = (mode==="team");
+  winnerIdx = -1; winnerTeam = -1; sixCount = 0; diceVal = 0;
+  logEntries = []; started = true;
+  current = activeIdxs()[0]; phase = "awaitRoll";
+  document.getElementById("winOverlay").classList.remove("show");
+  drawDice(6);
+  addLog(current, t("gameStarted"));
+  if(teamMode) addLog(0, "🏆 "+t("teamA")+": "+t("red")+" + "+t("yellow")+"  vs  "+t("teamB")+": "+t("green")+" + "+t("blue"));
+  setTurnMsg(playerLabel(current)+" "+t("turnOf"), t("tapRoll"));
+  refresh([]); broadcast(); maybeAuto();
+  if(!noScroll) document.getElementById("boardWrap").scrollIntoView({behavior:"smooth", block:"center"});
+}
+function startFromSetup(){
+  var types = readConfig();
+  var act = types.filter(function(x){ return x!=="off"; }).length;
+  if(mode==="team" && act<4){ setTurnMsg("⚠ "+t("teamNeed"), ""); return; }
+  if(act<2){ setTurnMsg("⚠ "+t("needTwo"), ""); return; }
+  online.active = false;
+  startGame(types);
+}
+
+/* ================= Online (PeerJS, host-authoritative) ================= */
+function loadPeer(cb){
+  if(window.Peer) return cb(true);
+  var s = document.createElement("script");
+  s.src = "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js";
+  s.onload = function(){ cb(true); };
+  s.onerror = function(){ cb(false); };
+  document.head.appendChild(s);
+}
+function setOnlineStatus(msg){ document.getElementById("onlineStatus").textContent = msg; }
+function snapshot(){
+  return { tokens: players.map(function(p){ return p.tokens.slice(); }), types: players.map(function(p){ return p.type; }),
+    current: current, diceVal: diceVal, phase: phase, sixCount: sixCount, winnerIdx: winnerIdx, winnerTeam: winnerTeam,
+    teamMode: teamMode, started: started, log: logEntries.slice(-7) };
+}
+function broadcast(){
+  if(online.active && online.isHost && online.conn && online.conn.open){
+    try{ online.conn.send({type:"state", s: snapshot()}); }catch(e){}
+  }
+}
+function sendToHost(msg){ if(online.conn && online.conn.open){ try{ online.conn.send(msg); }catch(e){} } }
+function applyState(s){
+  players = COLORS.map(function(c,i){ return { color:c, type: s.types[i]==="remote" ? "human" : s.types[i], tokens: s.tokens[i].slice() }; });
+  // from guest view: host is the opponent
+  players[0].type = "human"; players[1].type = "human";
+  current = s.current; diceVal = s.diceVal; sixCount = s.sixCount;
+  winnerIdx = s.winnerIdx; winnerTeam = s.winnerTeam; teamMode = s.teamMode; started = s.started;
+  logEntries = s.log || [];
+  drawDice(diceVal || 6); renderLog();
+  if(s.phase==="over" && winnerIdx>=0){
+    phase = "over";
+    document.getElementById("winTitle").textContent = playerLabel(winnerIdx)+" 🏆";
+    document.getElementById("winSub").textContent = t("winner");
+    document.getElementById("winOverlay").classList.add("show");
+    refresh([]); return;
+  }
+  phase = (s.phase==="rolling") ? "awaitRoll" : s.phase;
+  if(phase==="awaitMove" && current===online.myIdx) refresh(moveKeys(validMoves(current)));
+  else refresh([]);
+}
+function wireConn(conn, isHostSide){
+  online.conn = conn;
+  conn.on("data", function(data){
+    if(!data) return;
+    if(isHostSide){
+      if(data.type==="roll" && started && current===1 && phase==="awaitRoll") performRoll();
+      if(data.type==="move" && started && current===1 && phase==="awaitMove"){
+        var ok = validMoves(1).some(function(m){ return m.owner===data.owner && m.ti===data.ti; });
+        if(ok) doMove(data.owner, data.ti);
+      }
+    } else if(data.type==="state"){ applyState(data.s); }
+  });
+  conn.on("close", function(){ setOnlineStatus(t("opponentLeft")); });
+}
+function createRoom(){
+  setOnlineStatus(t("connecting"));
+  loadPeer(function(ok){
+    if(!ok){ setOnlineStatus(t("roomError")); return; }
+    var code = "";
+    var chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    for(var i=0;i<5;i++) code += chars[Math.floor(Math.random()*chars.length)];
+    try{
+      var peer = new Peer("jn-ludo-"+code);
+      online.peer = peer; online.isHost = true; online.myIdx = 0; online.active = true;
+      peer.on("open", function(){
+        document.getElementById("roomInfo").classList.remove("hidden");
+        document.getElementById("roomCodeText").textContent = code;
+        setOnlineStatus(t("youAreRed"));
+      });
+      peer.on("connection", function(conn){
+        conn.on("open", function(){
+          wireConn(conn, true);
+          setOnlineStatus(t("connected"));
+          mode = "online";
+          startGame(["human","remote","off","off"]);
+        });
+      });
+      peer.on("error", function(){ setOnlineStatus(t("roomError")); });
+    }catch(e){ setOnlineStatus(t("roomError")); }
+  });
+}
+function joinRoom(){
+  var code = document.getElementById("joinInput").value.trim().toUpperCase();
+  if(code.length!==5){ setOnlineStatus(t("needCode")); return; }
+  setOnlineStatus(t("connecting"));
+  loadPeer(function(ok){
+    if(!ok){ setOnlineStatus(t("roomError")); return; }
+    try{
+      var peer = new Peer();
+      online.peer = peer; online.isHost = false; online.myIdx = 1; online.active = true;
+      peer.on("open", function(){
+        var conn = peer.connect("jn-ludo-"+code, {reliable:true});
+        conn.on("open", function(){
+          wireConn(conn, false);
+          setOnlineStatus(t("youAreGreen"));
+          mode = "online";
+          players = defaultPlayers(); players[0].type = "human"; players[1].type = "human";
+          started = true; phase = "awaitRoll"; refresh([]);
+        });
+      });
+      peer.on("error", function(){ setOnlineStatus(t("roomError")); });
+    }catch(e){ setOnlineStatus(t("roomError")); }
+  });
+}
+
+/* ================= i18n apply + wiring ================= */
+function applyI18n(){
+  document.querySelectorAll("[data-i]").forEach(function(el){ var v = t(el.getAttribute("data-i")); if(typeof v==="string") el.textContent = v; });
+  document.querySelectorAll("[data-i-ph]").forEach(function(el){ el.placeholder = t(el.getAttribute("data-i-ph")); });
+  document.title = t("title");
+  document.getElementById("rulesList").innerHTML = t("rules").map(function(r){ return "<li>"+r+"</li>"; }).join("");
+  var keep = started ? null : readConfigSafe();
+  buildPlayerRows();
+  if(keep) setSelects(keep);
+  document.getElementById("langEn").classList.toggle("on", lang==="en");
+  document.getElementById("langBn").classList.toggle("on", lang==="bn");
+  renderLog(); refresh(started && phase==="awaitMove" && isLocalTurn() ? moveKeys(validMoves(current)) : []);
+  if(!started) setTurnMsg(t("welcome"), t("welcomeSub"));
+}
+function readConfigSafe(){ try{ return readConfig(); }catch(e){ return null; } }
+function setLang(l){ lang = l; applyI18n(); }
+function updateNet(){
+  var on = navigator.onLine, pill = document.getElementById("netPill");
+  pill.classList.toggle("off", !on);
+  document.getElementById("netText").textContent = on ? (lang==="bn" ? "অনলাইন" : "Online") : (lang==="bn" ? "অফলাইন — খেলা চলবে" : "Offline — game still works");
+}
+
+document.getElementById("langEn").addEventListener("click", function(){ setLang("en"); updateNet(); });
+document.getElementById("langBn").addEventListener("click", function(){ setLang("bn"); updateNet(); });
+document.getElementById("soundBtn").addEventListener("click", function(){ soundOn = !soundOn; this.textContent = soundOn ? "🔊" : "🔇"; if(soundOn) sfx.move(); });
+document.getElementById("rollBtn").addEventListener("click", doRoll);
+document.getElementById("dice").addEventListener("click", doRoll);
+document.getElementById("dice").addEventListener("keydown", function(e){ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); doRoll(); } });
+document.addEventListener("keydown", function(e){ if(e.code==="Space" && phase==="awaitRoll" && isLocalTurn() && document.activeElement.tagName!=="SELECT" && document.activeElement.tagName!=="INPUT"){ e.preventDefault(); doRoll(); } });
+document.querySelectorAll(".mode-btn").forEach(function(b){
+  b.addEventListener("click", function(){
+    document.querySelectorAll(".mode-btn").forEach(function(x){ x.classList.remove("on"); });
+    b.classList.add("on"); mode = b.getAttribute("data-mode");
+    var onlineMode = (mode==="online");
+    document.getElementById("onlineCfg").classList.toggle("hidden", !onlineMode);
+    document.getElementById("offlineCfg").classList.toggle("hidden", onlineMode);
+    if(!onlineMode) applyPreset(mode);
+  });
+});
+document.querySelectorAll("#countSeg button").forEach(function(b){
+  b.addEventListener("click", function(){ userCount = +b.getAttribute("data-count"); syncCountSeg(); applyCount(); });
+});
+document.getElementById("fillSel").addEventListener("change", applyCount);
+document.getElementById("startBtn").addEventListener("click", startFromSetup);
+document.getElementById("createBtn").addEventListener("click", createRoom);
+document.getElementById("joinBtn").addEventListener("click", joinRoom);
+document.getElementById("restartBtn").addEventListener("click", function(){ if(started) startGame(players.map(function(p){ return online.active && p.type==="human" && online.isHost===false ? p.type : p.type; })); });
+document.getElementById("newBtn").addEventListener("click", function(){ document.getElementById("setupPanel").scrollIntoView({behavior:"smooth"}); });
+document.getElementById("againBtn").addEventListener("click", function(){ document.getElementById("winOverlay").classList.remove("show"); if(started) startGame(players.map(function(p){ return p.type==="human" && online.active ? (online.isHost ? (players.indexOf(p)===1 ? "remote" : "human") : p.type) : p.type; })); });
+document.getElementById("setupBtn2").addEventListener("click", function(){ document.getElementById("winOverlay").classList.remove("show"); document.getElementById("setupPanel").scrollIntoView({behavior:"smooth"}); });
+window.addEventListener("online", updateNet);
+window.addEventListener("offline", updateNet);
+
+/* ================= Init ================= */
+buildBoard();
+drawDice(6);
+buildPlayerRows();
+applyPreset("cpu");
+applyI18n();
+updateNet();
+players = COLORS.map(function(c,i){ return { color:c, type: readConfig()[i], tokens:[-1,-1,-1,-1] }; });
+refresh([]);
+setTurnMsg(t("welcome"), t("welcomeSub"));
+/* Auto-start the default Vs Computer game so the board is playable
+   immediately — Roll Dice is enabled on load without hunting for Start.
+   The player can still change setup above and press Start Game for a new match. */
+startGame(readConfig(), true);
+</script>
+</body>
+</html>
